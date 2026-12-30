@@ -1,12 +1,9 @@
 # YOLO 인식 프로젝트 기록
 
-`jetson/`의 `yolo_perception`은 RealSense D435의 RGB 영상에서 YOLO11n으로 물체를 검출하고 정렬 깊이 영상으로 카메라 기준 거리를 계산한다. 환경 구성과 실행 방법은 [README.md](README.md)에 있다.
 `jetson/`의 `yolo_perception`은 RealSense D435의 RGB 영상에서 물체를 검출하고 정렬 깊이 영상으로 카메라 기준 거리를 계산하는 ROS 2 노드다. 기존 단일 모델 기본 동작(`signal_model_path=""`)을 유지하면서 **1-프로세스 2-엔진 조건부 게이팅(엄격 Fail-safe, 옵션 B)** 모드를 지원한다(`ROS_DOMAIN_ID=60`, Jetson 접속 `jetson@jetsoncar.local`). 환경 구성과 실행 방법은 [README.md](README.md)에 있다.
 
-## 현재 우선순위 · 신호등 일반화
 ## 현재 채택 구조 및 모델 선정 근거
 
-한국식 가로형 3구·4구 신호등의 데이터 확보와 검수를 우선한다. 정지선·중앙선은 보류하며 RLMD 정지선 마스크 후보 732장, 원본 ZIP과 [구현·모형 도로 설계](../docs/vision-abcd/road-markings-plan.md)를 보존한다. 단계별 데이터·검수 상태와 통합 학습 설계는 [가로형 신호등 검수 계획](../docs/vision-abcd/horizontal-signal-review.md)에 있다. 학습과 Jetson 배포는 별도 승인 후에 진행한다.
 **최종 확정 구성 (2026-12-28)**: 1-프로세스 2-엔진 TensorRT FP16
 - **상시 엔진 (`primary`)**: `COCO yolo11n` FP16 (재학습 없음, **`traffic light`·`cell phone` 자동 제외** — 나머지 78클래스 유지로 SLAM 시맨틱 맵 라벨링 대응)
 - **조건부 엔진 (`signal`)**: **`yolo11s_traffic_light_v2`** FP16 (`E+LCD+P+Dist-last` 기반, 신호등 3색 전담 — 도심/교차로 구간에서만 추론, `v1` 엔진 원본 보존)
@@ -566,20 +563,8 @@ E 학습 218장과 초안 91장을 단순 합산할 경우 309장이다. 박스 
 
 기존 E의 학습 218장에 새로 승인한 자체 촬영 약 90장만 추가하는 별도 실험을 계획한다. 이전 공개 91장 및 기존 테스트 자료는 신규 학습에서 제외한다. E와 동일한 COCO YOLO11s 초기 가중치·학습 설정 및 seed 42를 사용하고 검증 18장을 유지한다. 기존 E, 공개 보강 E+91, 자체 LCD 보강 모델에 같은 평가 조건을 적용한다. 기존 세로형·가로형 테스트와 별도 신규 테스트 세션의 색상 정확도·혼동·미검출, 클래스별 Recall/FN과 사람·차량 성능을 비교한다. 이번 단계는 촬영 준비이며 신규 촬영·병합·재학습·배포는 하지 않았다. 기존 모델과 데이터셋, ROS 2 및 Jetson 환경을 유지했다.
 
-#### 2026-12-23 · 가로형 3구 LCD 자체 촬영·검수 및 E+LCD 비교 학습
 #### 2026-12-23 ~ 2026-12-24 · 자체 가로형 LCD 촬영 및 E+LCD / E+LCD+P 비교 학습
 
-- **도메인·접속 환경 통일**: 로컬 개인 도구(`jetson/tools/menu.sh`, `jetson/run.sh`, `jetson/tools/preview.py`)와 Jetson `systemd --user`(`~/.config/environment.d/60-ros-domain.conf`)의 `ROS_DOMAIN_ID`를 기존 Jetson `/home/jetson/.bashrc`와 동일한 **`60`**으로 통일했다. Jetson 접속 주소는 Git 제외 `.env.jetson-host`에 `jetson@10.10.16.164`로 설정했다.
-- **세션 분류 및 검수 완료** ([세션표](../docs/vision-abcd/lcd-horizontal-sessions.csv)): Jetson 신규 녹화 17편 중 학습 `TR01`~`TR09`(`181120`~`181310`, `G-Y-R` 180° 반전, 손 들고 촬영, 전체화면)에서 **90장**(R/Y/G 각 30, `person` 95, 신호등 AR `2.22~3.13`), 독립 테스트 `TE01`~`TE03`(`182033`, `182044`, `182108`, `R-Y-G` 정방향, 책상 거치·새 배경)에서 **30장**(R/Y/G 각 10, `person` 82, 신호등 AR `2.71~3.11`)을 선별해 신호등 본체 박스를 파란 LCD 여백 없이 통일하고 전원 승인했다. 확인용 3편(`180258`, `180316`, `180329`)과 예비 2편(`182005`, `182018`)은 제외했다. 기존 `E`/평가 세트 및 `train ↔ test` 간 동일 RGB·지각 해시(`phash <= 12`) 중복은 0건이다.
-- **E+LCD 학습**: `benchmarks/lobby/augmentation/size-1218/E-lcd-own-90/`에서 기존 `E` 218장 + 자체 LCD 90장 = 308장, 검증 18장 동일(바이트 해시 일치)로 구성했다. COCO `yolo11s.pt`, seed 42, `E`와 모든 하이퍼파라미터 일치(`args.yaml` 차이: `data`, `project`, `save_dir`만)로 학습해 `patience 12`로 **32 epoch 조기 종료**, **best = epoch 20**이 선택됐다. `best.pt` SHA-256 `2411bf4d596be21e4cf32d66b0463017059357ebd083c6ffe7b7ab7f2af7f55b`, `last.pt` SHA-256 `a70e7bf078c0f3536d93b633b9543cbba8b79f4cef5417ae2c24c18184cfcdfb`.
-- **동일 조건 평가 결과** (`conf=0.25, NMS IoU=0.70, 매칭 IoU=0.50`, CPU, Ultralytics `8.4.166`, 리포트 `E-lcd-own-90/report/`):
-  - 기존 검증 18장 (`mAP50–95` / `P` / `R`): `E` `94.53% / 93.10% / 100%`, `E+91` `83.88% / 62.77% / 100%`, `E+LCD` **`94.74% / 95.80% / 98.10%`**, `E+LCD-last` `93.09% / 95.18% / 97.14%`.
-  - 신규 가로형 3구 LCD 테스트 30장: `E` `0/30`, `E+91` `9/30`, `E+LCD` **`29/30`**(`red→green` 1), `E+LCD-last` **`30/30`**.
-  - 기존 12/21 가로형 3구 LCD 25장: `E` `0/25`, `E+91` `0/25`, `E+LCD` **`22/25`**(`green→red` 1, 미검출 2), `E+LCD-last` **`23/25`**(오판 0, 미검출 2).
-  - 기존 세로형 LCD 48장 / 저조도 18장 / 기존 로비 25장: `E+LCD` **`45/48`**(오판 0, 미검출 3) / **`18/18`** / **`20/25`**(`yellow→green` 5).
-  - 공개 가로형 4구 진단 15장: `E` `0/15`, `E+91` `7/15`, `E+LCD` `0/15`. 화살표 진단 1장: 전 모델 미검출.
-  - 신규 테스트 `person` 82개: `E` TP `28`(R `34.15%`, F1 `41.18%`), `E+91` TP `17`(R `20.73%`), `E+LCD` TP **`2`**(R `2.44%`), `E+LCD-last` TP **`0`**(R `0.00%`).
-- **원인 실측**: 신규 LCD 학습 90장의 `person` 95개 중 **91개가 화면 면적 `≥ 60%`(중앙값 `95.9%`)**인 초근접 상반신이어서 전체 `person` 학습 라벨의 70%(`94/135`)가 초근접에 치우쳤다. 테스트 30장에서 `conf ≥ 0.25` 예측 `person` 박스 면적 중앙값은 `E` `11.6%`(54개) vs `E+LCD` `43.3%`(24개)였다. 배포·TensorRT 변환은 보류했다.
 - **도메인·접속 환경 통일**: 로컬 개인 도구(`jetson/tools/menu.sh`, `jetson/run.sh`, `jetson/tools/preview.py`)와 Jetson `systemd --user`(`~/.config/environment.d/60-ros-domain.conf`)의 `ROS_DOMAIN_ID`를 Jetson `/home/jetson/.bashrc`와 동일한 **`60`**으로 통일했다. SSH 접속 주소는 초기 `.env.jetson-host`(`jetson@10.10.16.164`, Git 제외) 이후 mDNS 호스트명 **`jetson@jetsoncar.local`**을 기준으로 유지한다.
 - **자체 촬영·검수** ([세션 기록표](../docs/vision-abcd/lcd-horizontal-sessions.csv)): Jetson 녹화 17편 중 학습 `TR01`~`TR09`(`181120`~`181310`, `G-Y-R` 180° 반전, 손 들고 촬영, 전체화면)에서 **90장**(R/Y/G 각 30, `person` 95, 신호등 AR `2.22~3.13`), 독립 테스트 `TE01`~`TE03`(`182033`, `182044`, `182108`, `R-Y-G` 정방향, 책상 거치·새 배경)에서 **30장**(R/Y/G 각 10, `person` 82, 신호등 AR `2.71~3.11`)을 선별했다. 신호등 박스는 파란 LCD 여백 없이 어두운 본체로 통일해 전원 승인했고, 확인용 3편(`180258`, `180316`, `180329`)·예비 2편(`182005`, `182018`)은 제외했다. 기존 `E`/평가 세트 및 `train ↔ test` 간 동일 RGB·지각 해시(`phash <= 12`) 중복은 **0건**이다.
 - **실험 구성 및 가중치** (모두 COCO `yolo11s.pt`, seed 42, `E`와 동일 하이퍼파라미터 — `args.yaml` 차이: `data`, `project`, `save_dir`만, 검증 18장 바이트 해시 동일):
@@ -591,7 +576,6 @@ E 학습 218장과 초안 91장을 단순 합산할 경우 309장이다. 박스 
     - `last.pt` SHA-256: `387296eb9dda32ccdab39e622b0dec979ff3c1578d90f864c458e30f85364b7f`
 - **동일 조건 CPU 평가 비교** (`conf=0.25, NMS IoU=0.70, 매칭 IoU=0.50`, Ultralytics `8.4.166`, 리포트 `E-lcd-own-90/report/` 및 `E-lcd-own-90-person/report/`):
 
-#### 2026-12-24 · person 크기 균형 보강 (E+LCD+P)
 | 지표 | `E` | `E+91` | `E+LCD` (`best` / `last`) | `E+LCD+P` (`best`) |
 | --- | ---: | ---: | ---: | ---: |
 | 검증 18장 `mAP50–95` / `P` / `R` | `94.53% / 93.10% / 100%` | `83.88% / 62.77% / 100%` | `94.74% / 95.80% / 98.10%` *(last `93.09% / 95.18% / 97.14%`)* | **`96.23% / 96.31% / 98.30%`** |
@@ -604,32 +588,11 @@ E 학습 218장과 초안 91장을 단순 합산할 경우 309장이다. 박스 
 | 화살표 진단 (`1장`) | 미검출 | 미검출 | 미검출 | 미검출 |
 | 신규 테스트 `person` (`82개`) | TP `28` (R `34.15%`, F1 `41.18%`) | TP `17` (R `20.73%`) | TP **`2`** (R `2.44%`) / last TP `0` (`0.00%`) | TP `22` (R `26.83%`, F1 `29.73%`)* |
 
-- **데이터 구성**: 기존 `E` 218장 + 자체 가로형 LCD 90장 + 로컬 `coco128` `train2017` 중 신호등(`traffic light=9`)이 없고 `person=0`이 있는 **59장**(`car/bus/truck→4`, 전수 육안 확인) = **367장** / 검증 18장 동일(바이트 해시 일치, 기존 평가 세트와 RGB 중복 0건). 초근접 `person` 표본은 그대로 유지했고, 전체 `person` 375개 면적 분포는 `<10%` 197 / `10~30%` 45 / `30~60%` 33 / `≥60%` 100(중앙값 `8.4%`)이다. (`coco128`은 이 모델의 평가에 사용하지 않는다.)
-- **학습**: `benchmarks/lobby/augmentation/size-1218/E-lcd-own-90-person/`, COCO `yolo11s.pt`, seed 42, `E`와 모든 하이퍼파라미터 일치(`args.yaml` 차이: `data`, `project`, `save_dir`만). `patience 12`로 **39 epoch 조기 종료**, **best = epoch 27**. `best.pt` SHA-256 `bbccadf74a7becfe0b6310a4da6d2759d5cb0a04cc1e7939d948cd753ceb7adb`, `last.pt` SHA-256 `387296eb9dda32ccdab39e622b0dec979ff3c1578d90f864c458e30f85364b7f`.
-- **5개 체크포인트 동일 조건 평가** (`conf=0.25, NMS IoU=0.70, 매칭 IoU=0.50`, CPU, Ultralytics `8.4.166`, 리포트 `E-lcd-own-90-person/report/`):
-  - 기존 검증 18장 (`mAP50–95` / `P` / `R` / `person AP50–95` / `car AP50–95`): `E+LCD+P` **`96.23% / 96.31% / 98.30% / 85.16% / 97.50%`** (`E` `94.53% / 93.10% / 100% / 79.67% / 94.50%`, `E+LCD` `94.74% / 95.80% / 98.10% / 77.69% / 97.50%`).
-  - 신규 가로형 3구 LCD 테스트 30장: `E` `0/30` · `E+91` `9/30` · `E+LCD` `29/30`(`red→green` 1) → `E+LCD+P` **`30/30`**(오판 0, 미검출 0).
-  - 기존 12/21 가로형 3구 LCD 25장: `E+LCD` `22/25` → `E+LCD+P` **`22/25`**(`green→red` 1, 미검출 2).
-  - 기존 세로형 LCD 48장 / 저조도 18장 / 기존 로비 25장: `E+LCD+P` **`45/48`**(오판 0, 미검출 3) / **`18/18`** / **`21/25`**(`yellow→green` 4, `E+LCD` 5건 대비 1건 감소).
-  - 신규 테스트 `person` 82개: `E` TP `28`(R `34.15%`, F1 `41.18%`, 예측 면적 중앙값 `11.6%`) → `E+LCD` TP `2`(R `2.44%`, `43.3%`) → **`E+LCD+P` TP `22`**(R **`26.83%`**, F1 **`29.73%`**, 예측 면적 중앙값 **`12.0%`**). `E+LCD+P-last`는 TP `14`(R `17.07%`, `36.5%`).
-  - 공개 가로형 4구 진단 15장: `0/15`. 화살표 진단 1장: 전 모델 미검출.
-- **요약**: 초근접 사람을 유지한 채 원·중·근거리 COCO `person` 59장을 보강하자 가로형 3구 LCD 성능을 유지·개선(`30/30`, `22/25`)하면서 `person` 예측 크기 편향과 Recall을 크게 회복했다(`2→22/82`, `43.3%→12.0%`). 다만 `lobby-orig-25`의 `yellow→green` 4건과 `person` FP 44건(`E` 26건), `held-out-person` 1장 미검출이 남아 있어 배포 전 실기 사람·노란불 추가 검증과 COCO `train2017` 추가 보강 여부를 검토한다. Jetson TensorRT 변환·배포는 미진행 상태다.
   *(\* `E+LCD+P-last`는 `person` TP `14`, R `17.07%`, 예측 박스 면적 중앙값 `36.5%`.)*
 - **`person` Recall 급락 원인 및 잔여 과제**: `E+LCD` 신규 LCD 학습 90장의 `person` 95개 중 **91개가 화면 면적 `≥ 60%`(중앙값 `95.9%`)**여서 전체 학습 `person` 라벨의 70%(`94/135`)가 초근접에 치우쳤다. `conf ≥ 0.25` 테스트 예측 `person` 박스 면적 중앙값은 `E` `11.6%`(54개) → `E+LCD` `43.3%`(24개) → `E+LCD+P` **`12.0%`**로 회복됐다. 다만 `lobby-orig-25`의 `yellow→green` 4건, `person` FP 44건(`E` 26건), `held-out-person` 1장 미검출이 남아 있다.
 
-#### 2026-12-24 · Jetson TensorRT FP16 1-프로세스 2-엔진 실측
 #### 2026-12-24 · 배포명 통일 (`yolo11s_traffic_light`) 및 Jetson TensorRT FP16 단독 벤치마크
 
-- **모델 선정 근거**:
-  - `E+LCD+P` (`best.pt`, SHA-256 `bbccadf74a7becfe0b6310a4da6d2759d5cb0a04cc1e7939d948cd753ceb7adb`)는 기존 검증 18장 `mAP50–95 96.23%`, 신규 가로형 3구 LCD `30/30`(오판 0), 기존 12/21 가로형 LCD `22/25`(FP16 `23/25`, 오판 0), 저조도 `18/18`, 세로형 LCD `45/48`(오판 0)로 신호등 유력 후보다.
-  - 그러나 단일 모델로는 테스트 `person` 82개(특히 책상 뒤 앉은 사람·팔/손이 포함된 `182033`·`182044`)에서 Recall이 `26.83%`(FP16 `46.34%`)로 제한됐다. 반면 재학습 없는 COCO 원본 `yolo11n` FP16은 동일 82개에서 `TP 75 / FP 19 / FN 7 (P 79.79%, R 91.46%, F1 85.23%)`을 기록했다.
-  - 따라서 **1개 프로세스 안 2-엔진(상시 `COCO yolo11n` 사람·차량 + 도심/교차로 조건부 `E+LCD+P yolo11s` 신호등 3색)** 구조를 Jetson 실기에서 측정했다.
-- **측정 조건 및 다른 ROS 2 노드 실행 여부**:
-  - 장비: Jetson Orin Nano (`jetson@jetsoncar.local`, `~/yolo_venv/bin/python`, 전체 RAM `7,546.1 MiB`), 별도 폴더 `~/jetson-benchmarks/dual-trt-1224/` (기존 `E` 엔진 및 ROS 2 서비스 미변경).
-  - 빌드: WSL에서 ONNX 변환(`imgsz=640`, batch 1, opset 17, `simplify=True`, static) 후 Jetson `trtexec --fp16 --builderOptimizationLevel=3 --memPoolSize=workspace:1024`.
-  - 실전 추론 측정: 메모리 상주 `640×480` 실제 테스트 이미지 30장 대상, 20회 예열 + 100회 반복, 전처리+GPU+NMS 포함(`torch.cuda.synchronize()` 동기화), `conf=0.25, NMS IoU=0.70, rect=False`.
-  - **동시 실행 노드 여부**: **단독 Python 프로세스 측정**이며 D435 드라이버, LiDAR(`sllidar_ros2`), RF2O, SLAM/Nav2, STM32 브리지 등 **다른 ROS 2 노드는 실행하지 않은 상태**다.
-  - **CPU / GPU 사용률(%)**: 이번 단독 실측에서는 **미측정**(`tegrastats` 기반 CPU/GPU 사용률 및 Nav2·LiDAR 동시 실행 시 재측정은 ROS 2 통합 후 3단계 검증 항목).
 - **배포명 통일 (재학습·재빌드 없음, 원본 보존)**: 최종 선정 `E+LCD+P` 모델의 배포용 파일명을 **`yolo11s_traffic_light`**로 통일했다. 원본(`E-lcd-own-90-person/run/weights/best.pt`, `yolo11s_elcdp.onnx`, `yolo11s_elcdp_fp16.engine`, 기존 `E/fp16.engine`)은 삭제하지 않고 동일 SHA-256으로 복사본을 배치했다:
   - `yolo11s_traffic_light.pt`: `bbccadf74a7becfe0b6310a4da6d2759d5cb0a04cc1e7939d948cd753ceb7adb`
   - `yolo11s_traffic_light.onnx`: `3a4e4944ef77c72fb5d0ec4fc41bfe751d8bbe2c718cbb11871f2563e05b275b`
@@ -644,17 +607,11 @@ E 학습 218장과 초안 91장을 단순 합산할 경우 309장이다. 박스 
 | 엔진 | 파일 크기 | Throughput | 평균 지연 | 중앙값 | p95 | p99 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | `yolo11n_coco_fp16.engine` | `8.03 MB` | `259.84 qps` | `4.30 ms` | `4.30 ms` | `4.32 ms` | `4.35 ms` |
-| `yolo11s_elcdp_fp16.engine` | `22.20 MB` | `151.66 qps` | `7.01 ms` | `7.04 ms` | `7.42 ms` | `7.49 ms` |
 | `yolo11s_traffic_light_fp16.engine` *(원본 `yolo11s_elcdp_fp16.engine`)* | `22.20 MB` | `151.66 qps` | `7.01 ms` | `7.04 ms` | `7.42 ms` | `7.49 ms` |
 | *(참고)* 기존 `E/fp16.engine` | `22.37 MB` | `128.45 qps` | `8.15 ms` | — | `11.74 ms` | — |
 
-- **단일 엔진 vs 2-엔진 1-프로세스 실전 비교** (`640×480` 입력, `torch.cuda.synchronize()`):
 - **1-프로세스 단일 엔진 vs 2-엔진 성능 비교** (모두 단독 실행, Nav2/LiDAR/D435 미실행):
 
-| 모드 | FPS | 평균 지연 | p50 | p95 | p99 | 프로세스 `VmRSS` (`VmHWM`) | 시스템 `MemAvailable` | CPU / GPU 사용률 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| 단일 엔진 (`11n` 단독, 고속도로 모드) | `96.5` | `10.37 ms` | `9.50 ms` | `14.26 ms` | `15.14 ms` | `1,733.5 MiB` *(초기 `582.1 MiB`)* | `4,094.6 MiB` | 미측정 |
-| 2-엔진 (`11n + 11s` 순차, 도심 모드) | `47.6` | `21.01 ms` *(`11n 9.16` + `11s 11.85`)* | `20.71 ms` | `25.29 ms` | `27.91 ms` | `1,773.2 MiB` *(추가 **`+39.7 MiB`**, 종료 `1,778.7 MiB`)* | `4,063.5 MiB` *(종료 `4,065.0 MiB`)* | 미측정 |
 | 측정 구간 | 모드 | FPS | 평균 지연 | p50 | p95 | p99 | 메모리 (`VmRSS` / `MemAvailable`) | `tegrastats` CPU / GPU |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
 | 단기 100회 *(20회 예열)* | 단일 (`11n`, 고속도로) | `96.5` | `10.37 ms` | `9.50 ms` | `14.26 ms` | `15.14 ms` | `1,733.5 MiB` *(초기 `582.1`)* / `4,094.6 MiB` | — |
@@ -662,38 +619,20 @@ E 학습 218장과 초안 91장을 단순 합산할 경우 309장이다. 박스 
 | 60초 지속 *(ROS 2, 총 `3,062`회)* | OFF (`11n`, 2,075회) | **`69.6`** | **`14.37 ms`** | — | `15.05 ms` | — | `1,865.0 → 1,865.3 MiB` (**`+0.3 MiB`**) / `4,726.8 MiB` | CPU 평균 **`12.2%`** (`11.2~28.2%`), GPU **`34.9%`** (`27~50%`) |
 | 60초 지속 *(ROS 2, 총 `3,062`회)* | ON (`11n+11s`, 987회) | **`32.9`** | **`30.38 ms`** | — | `31.10 ms` | — | *(동일 프로세스)* | *(동일 구간)* |
 
-- **정확도 비교 (PyTorch CPU vs Jetson TensorRT FP16)**:
   *(단기 100회 측정과 60초 지속 측정의 지연 차이는 ROS 2 처리·지속 부하·클럭 정상 상태 차이를 반영한다.)*
 - **정확도 비교 (PyTorch CPU `rect=True` vs Jetson TRT FP16 `rect=False`)**:
 
-| 지표 | `E` (PyTorch CPU) | `E+LCD+P` (PyTorch CPU) | `E+LCD+P` (`11s` FP16) | `COCO yolo11n` (FP16) |
 | 지표 | `E` (PyTorch CPU) | `E+LCD+P` (PyTorch CPU) | `yolo11s_traffic_light` (TRT FP16) | `COCO yolo11n` (TRT FP16) |
 | --- | ---: | ---: | ---: | ---: |
 | 신규 가로형 3구 LCD (`30장`) | `0/30` | `30/30` *(오 0)* | **`30/30`** *(오 0, 미 0)* | — |
 | 기존 12/21 가로형 3구 LCD (`25장`) | `0/25` | `22/25` *(G→R 1, 미 2)* | **`23/25`** *(오 0, 미 2)* | — |
 | 신규 테스트 `person` (`82개`) | `R 34.15%` (`28/82`) | `R 26.83%` (`22/82`) | `R 46.34%` (`38/82`, F1 `44.97%`) | **`R 91.46%`** (`75/82`, P `79.79%`, F1 `85.23%`) |
 
-  *(유의: PyTorch CPU 평가는 `rect=True`, Jetson TensorRT FP16 평가는 정적 `640×640` `rect=False` 조건이다. `E+LCD+P` FP16에서 `lobby-orig-25`·`vertical-LCD`·`lowlight-18` 전체 재평가는 아직 미실행이다.)*
-- 로컬 증빙: `benchmarks/lobby/augmentation/size-1218/E-lcd-own-90-person/trt/results.json`. 기존 `E` 엔진, ROS 2 소스 코드, `ROS_DOMAIN_ID=60`, `jetsoncar.local` 설정은 변경하지 않았다.
   *(주의: `yolo11s_traffic_light` FP16에서 `lobby-orig-25`·세로형 LCD·저조도 18장 전체 재평가는 아직 미실행이다.)*
 - 증빙 JSON: `benchmarks/lobby/augmentation/size-1218/E-lcd-own-90-person/trt/results.json`.
 
-#### 2026-12-24 · `yolo11s_traffic_light` 배포명 통일 및 ROS 2 2-엔진(옵션 B 엄격 Fail-safe) 통합·검증
 #### 2026-12-24 · ROS 2 `yolo_perception` 2-엔진(옵션 B 엄격 Fail-safe) 통합 및 검증
 
-- **배포명 통일 (재학습·재빌드 없음, 원본 보존)**:
-  - 최종 선정 `E+LCD+P` 모델의 배포용 파일명을 **`yolo11s_traffic_light`**로 통일했다.
-  - 원본 `E-lcd-own-90-person/run/weights/best.pt`, `yolo11s_elcdp.onnx`, `yolo11s_elcdp_fp16.engine`은 삭제하지 않고 그대로 보존했으며, 동일 SHA-256으로 복사본을 배치했다:
-    - `yolo11s_traffic_light.pt`: `bbccadf74a7becfe0b6310a4da6d2759d5cb0a04cc1e7939d948cd753ceb7adb`
-    - `yolo11s_traffic_light.onnx`: `3a4e4944ef77c72fb5d0ec4fc41bfe751d8bbe2c718cbb11871f2563e05b275b`
-    - `yolo11s_traffic_light_fp16.engine` (Jetson `~/jetson-benchmarks/dual-trt-1224/`): `ca12e5096572df2a69d7695d868466806472c44429c38657223264f6`
-- **ROS 2 `yolo_perception` 구현** (`detector.py` 신규, `yolo_node.py` 확장, `test_detector.py` 신규):
-  - 기존 단일 모델 기본값(`signal_model_path=""`), Depth 거리 계산(`sample_depth_m`), `Detection2DArray`, 입출력 토픽, TF 프레임, `overlay.py`, `ROS_DOMAIN_ID=60`, `jetsoncar.local`을 모두 유지했다.
-  - **1-프로세스 2-엔진 사전 로드**: `__init__`에서 `model_path`와 `signal_model_path`를 1회만 로드하고, ON/OFF 전환 시 모델을 재로드하지 않는다. `OFF` 시 `signal_model.predict()` 호출 자체를 생략하며 매 프레임 새 검출 리스트를 발행해 이전 프레임 신호등 잔류를 방지한다.
-  - **엄격 Fail-safe (옵션 B)**: `zone_state_known` 기본값 `False`. 불확실(`False`) 상태에서 `enable_signal_detector=False` 요청은 **거부**한다. `zone_state_known`이 `False`로 해제되거나 `zone_state_timeout_sec`가 만료되면 자동으로 `enable_signal_detector=True`로 복귀하며, `True`로 재진입해도 명시적 `False` 요청 전까지 `ON`을 유지한다.
-  - **RAW TensorRT `.engine` 호환성 수정**: 실기 확인 결과 `trtexec` 엔진은 Ultralytics가 `999`개 더미 이름(`class0..class998`)을 반환했다. `detector.py`에서 2-엔진 모드 시 `primary`는 COCO 80클래스, `signal`은 `E-lcd-own-90-person/dataset/data.yaml` 5클래스(`0: person, 1: traffic_light_red, 2: traffic_light_yellow, 3: traffic_light_green, 4: car`)로 자동 보정하도록 수정하고 단위 테스트에 반영했다.
-- **검증 결과 (단독 검증 — Nav2 / LiDAR / D435 미연결 상태, `ROS_DOMAIN_ID=60`)**:
-  - **WSL 빌드·단위 테스트**: `colcon build --packages-select yolo_perception` 통과, `12/12` 테스트 통과(`test_depth_sampling` 4, `test_overlay` 3, `test_detector` 5).
 - **구현 요약** (`detector.py` 신규, `yolo_node.py` 확장, `test_detector.py` 신규):
   - 기존 단일 모델 기본값(`signal_model_path=""`), Depth 거리 계산(`sample_depth_m`), `Detection2DArray`, 입출력 토픽, TF 프레임, `overlay.py`, `ROS_DOMAIN_ID=60`, `jetsoncar.local` 설정을 모두 유지했다.
   - **1-프로세스 사전 로드**: `__init__`에서 `model_path`와 `signal_model_path`를 1회만 로드하며 ON/OFF 전환 시 재로드하지 않는다. `OFF` 시 `signal_model.predict()` 호출 자체를 생략하고 매 프레임 새 검출 리스트를 발행해 이전 프레임 신호등 잔류를 방지한다.
@@ -702,17 +641,10 @@ E 학습 218장과 초안 91장을 단순 합산할 경우 309장이다. 박스 
 - **단독 검증 결과 (`ROS_DOMAIN_ID=60`, Nav2 / LiDAR / D435 미연결)**:
   - **WSL**: `colcon build --packages-select yolo_perception` 통과, `12/12` 단위 테스트 통과(`test_depth_sampling` 4, `test_overlay` 3, `test_detector` 5).
   - **Jetson 빌드**: `~/jetson_car_dev`에서 `colcon build --packages-select yolo_perception` 통과(`3.83s`).
-  - **Step A (RAW `.engine` & 매핑)**: `11n`·`11s` 모두 `len=999` 더미 확인 후 `COCO`/`data.yaml` 이름으로 정확히 해석 (`[('primary','person',0.8), ..., ('signal','traffic_light_green',0.593)]`).
   - **Step A (RAW `.engine` & 매핑)**: `11n`·`11s` 모두 `len=999` 더미 확인 후 `COCO`/`data.yaml` 이름으로 정확히 해석(`('primary','person',0.8), ..., ('signal','traffic_light_green',0.593)`).
   - **Step B (라이브 ROS 2 `yolo_node`)**:
     - 단일 모델 회귀(`yolo11n.pt`): **PASS** (`person` 등 + 합성 `2.0 m` 깊이 일치, 왕복 `41.42 ms`).
     - 2-엔진 동시 추론: **PASS** (`person ×4 + traffic_light_green ×1`, 왕복 `32.17 ms`).
-    - 엄격 Fail-safe: `zone_state_known=False`일 때 `OFF` 요청 **거부** 확인 → `True` 진입 시 `ON` 유지 확인 → 명시적 `OFF` 전환 **파라미터 응답 `0.96 ms`, 첫 OFF 프레임 `21.58 ms`, 잔류 신호등 `0건`** → `zone_state_known=False` 해제 시 **자동 `ON` 복귀(파라미터 `2.65 ms`, 첫 ON 프레임 `34.70 ms`)** → `zone_state_timeout_sec=1.0` 만료 시 자동 `ON` 복귀 확인.
-  - **Step C (60초 연속 추론 + 주기적 ON/OFF 전환 + `tegrastats`)**:
-    - 총 `3,062`회(`primary` `3,077`, `signal` `1,002` — OFF 구간 호출 생략 확인).
-    - **ON 구간 (`11n+11s`, 987회)**: 평균 **`30.38 ms`**, p95 **`31.10 ms`**, **`32.9 FPS`**. *(초기 짧은 100회 측정 `21.01 ms`보다 높음 — 지속 부하·클럭 정상 상태 수치)*
-    - **OFF 구간 (`11n` 단독, 2,075회)**: 평균 **`14.37 ms`**, p95 **`15.05 ms`**, **`69.6 FPS`**.
-    - **`tegrastats` CPU 평균 / GPU (`GR3D_FREQ`)**: CPU **`12.2%`** (`11.2~28.2%`), GPU **`34.9%`** (`27~50%`).
     - **메모리 안정성**: `VmRSS` **`1,865.0 → 1,865.3 MiB` (`+0.3 MiB`)**, `MemAvailable` **`4,726.8 MiB`**.
     - 옵션 B 게이팅: `zone_state_known=False` 시 `OFF` 요청 **거부** → `True` 진입 시 `ON` 유지 → 명시적 `OFF` 전환(**파라미터 응답 `0.96 ms`, 첫 OFF 프레임 `21.58 ms`, 잔류 신호등 `0건`**) → `zone_state_known=False` 해제 시 **자동 `ON` 복귀(파라미터 `2.65 ms`, 첫 ON 프레임 `34.70 ms`)** → `zone_state_timeout_sec=1.0` 만료 시 자동 `ON` 복귀 확인.
   - **Step C (60초 연속 추론 + 10초 주기 ON/OFF + `tegrastats`)**: 총 `3,062`회(`primary` `3,077`, `signal` `1,002` — OFF 구간 호출 생략 확인). 성능·메모리·CPU/GPU 수치는 위 벤치마크 표의 60초 지속 행과 같다.

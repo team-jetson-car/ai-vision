@@ -4,8 +4,10 @@ import tempfile
 import unittest
 
 from yolo_perception.semantic_map import (
+    DEFAULT_ALLOWED_STATIC_CLASSES,
     SemanticMapStore,
     ZoneGateDecider,
+    check_lidar_presence,
     is_valid_depth_point,
     match_lidar_range,
 )
@@ -108,6 +110,60 @@ class SemanticMapTests(unittest.TestCase):
         # Exit > 2.4m -> OFF
         d = decider.decide((2.5, 0.0), zones)
         self.assertEqual((d.zone_state_known, d.enable_signal_detector), (True, False))
+
+    def test_static_class_whitelist_and_min_confidence(self):
+        store = SemanticMapStore(
+            map_id="classroom",
+            min_observations=1,
+            allowed_static_classes=DEFAULT_ALLOWED_STATIC_CLASSES,
+            min_static_confidence=0.45,
+        )
+        # Non-allowed classes rejected
+        self.assertIsNone(store.add_observation("tie", 1.0, 0.0, 0.1, 0.95, 1.0))
+        self.assertIsNone(store.add_observation("clock", 2.0, 0.0, 0.1, 0.95, 1.0))
+        # Low-confidence allowed class rejected
+        self.assertIsNone(store.add_observation("chair", 1.0, 0.0, 0.1, 0.30, 1.0))
+        # Allowed & confident static + traffic_light accepted
+        self.assertIsNotNone(store.add_observation("chair", 1.0, 0.0, 0.1, 0.60, 1.0))
+        self.assertIsNotNone(store.add_observation("traffic_light_red", 2.0, 0.0, 0.2, 0.50, 1.0))
+        # Dynamic class still tracked regardless of static whitelist
+        self.assertIsNotNone(store.add_observation("person", 0.5, 0.0, 0.1, 0.35, 1.0))
+        self.assertEqual(len(store.confirmed_objects()), 2)
+        self.assertEqual(len(store.dynamic_objects), 1)
+
+    def test_lidar_presence_ttl_protection_and_management(self):
+        angle_min = math.radians(-5.0)
+        angle_inc = math.radians(1.0)
+        # Object at (2.0, 0.0):
+        self.assertEqual(check_lidar_presence(2.0, 0.0, [2.05] * 10, angle_min, angle_inc), "present")
+        self.assertEqual(check_lidar_presence(2.0, 0.0, [3.20] * 10, angle_min, angle_inc), "cleared")
+        self.assertEqual(check_lidar_presence(2.0, 0.0, [1.00] * 10, angle_min, angle_inc), "occluded")
+        self.assertEqual(check_lidar_presence(2.0, 0.0, [float("inf")] * 10, angle_min, angle_inc), "unknown")
+
+        store = SemanticMapStore(map_id="classroom", min_observations=1)
+        chair = store.add_observation("chair", 2.0, 0.0, 0.1, 0.8, 1.0, lidar_matched=True)
+        tl = store.add_observation("traffic_light_green", 3.0, 0.0, 0.2, 0.9, 1.0, lidar_matched=True)
+        cam_only = store.add_observation("bottle", 1.5, 0.0, 0.1, 0.8, 1.0, lidar_matched=False)
+
+        # Protected traffic_light and camera-only bottle are never removed by LiDAR clearing
+        self.assertFalse(store.apply_lidar_presence(tl.object_id, "cleared", now=10.0, absent_ttl_sec=2.0))
+        self.assertFalse(store.apply_lidar_presence(cam_only.object_id, "cleared", now=10.0, absent_ttl_sec=2.0))
+
+        # Chair cleared -> occlusion resets timer -> re-cleared -> removed after TTL
+        self.assertFalse(store.apply_lidar_presence(chair.object_id, "cleared", now=10.0, absent_ttl_sec=3.0))
+        self.assertEqual(chair.presence, "lidar_absent")
+        self.assertFalse(store.apply_lidar_presence(chair.object_id, "occluded", now=12.5, absent_ttl_sec=3.0))
+        self.assertIsNone(chair.absent_since)
+        self.assertFalse(store.apply_lidar_presence(chair.object_id, "cleared", now=13.0, absent_ttl_sec=3.0))
+        self.assertTrue(store.apply_lidar_presence(chair.object_id, "cleared", now=16.1, absent_ttl_sec=3.0))
+        self.assertNotIn(chair.object_id, store.static_objects)
+
+        # Manual remove & clear
+        self.assertTrue(store.remove_object(cam_only.object_id))
+        self.assertFalse(store.remove_object("nonexistent_999"))
+        removed_count = store.clear()
+        self.assertEqual(removed_count, 1)
+        self.assertEqual(len(store.static_objects), 0)
 
 
 if __name__ == "__main__":

@@ -23,6 +23,7 @@ setup(
         "console_scripts": [
             "yolo_node = yolo_perception.yolo_node:main",
             "semantic_map_node = yolo_perception.semantic_map_node:main",
+            "monitor_ui = yolo_perception.monitor_ui:main",
         ],
     },
 )

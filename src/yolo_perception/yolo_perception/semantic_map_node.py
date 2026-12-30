@@ -6,6 +6,7 @@ from pathlib import Path
 import time
 
 from geometry_msgs.msg import TransformStamped
+from rcl_interfaces.msg import SetParametersResult
 from rcl_interfaces.srv import SetParameters
 import rclpy
 from rclpy.duration import Duration
@@ -15,13 +16,16 @@ from rclpy.qos import qos_profile_sensor_data
 from rclpy.time import Time
 from sensor_msgs.msg import LaserScan
 from std_msgs.msg import String
+from std_srvs.srv import Trigger
 from tf2_ros import Buffer, StaticTransformBroadcaster, TransformException, TransformListener
 from vision_msgs.msg import Detection2DArray
 from visualization_msgs.msg import Marker, MarkerArray
 
 from .semantic_map import (
+    DEFAULT_ALLOWED_STATIC_CLASSES,
     SemanticMapStore,
     ZoneGateDecider,
+    check_lidar_presence,
     is_valid_depth_point,
     match_lidar_range,
 )
@@ -93,6 +97,11 @@ class SemanticMapNode(Node):
         self.declare_parameter("max_depth_m", 8.0)
         self.declare_parameter("lidar_angle_window_deg", 3.0)
         self.declare_parameter("lidar_max_diff_m", 0.35)
+        self.declare_parameter("lidar_clear_margin_m", 0.35)
+        self.declare_parameter("lidar_absent_ttl_sec", 4.0)
+        self.declare_parameter("allowed_static_classes", list(DEFAULT_ALLOWED_STATIC_CLASSES))
+        self.declare_parameter("min_static_confidence", 0.40)
+        self.declare_parameter("remove_object_id", "")
         self.declare_parameter("enable_auto_gating", True)
         self.declare_parameter("yolo_node_name", "/yolo_perception")
         self.declare_parameter("zone_enter_radius_m", 2.0)
@@ -112,6 +121,11 @@ class SemanticMapNode(Node):
         self.max_depth_m = float(self.get_parameter("max_depth_m").value)
         self.lidar_angle_window_deg = float(self.get_parameter("lidar_angle_window_deg").value)
         self.lidar_max_diff_m = float(self.get_parameter("lidar_max_diff_m").value)
+        self.lidar_clear_margin_m = float(self.get_parameter("lidar_clear_margin_m").value)
+        self.lidar_absent_ttl_sec = float(self.get_parameter("lidar_absent_ttl_sec").value)
+        allowed_raw = self.get_parameter("allowed_static_classes").value
+        allowed_static = [str(v).strip() for v in (allowed_raw or []) if str(v).strip()]
+        min_static_conf = float(self.get_parameter("min_static_confidence").value)
         self.enable_auto_gating = bool(self.get_parameter("enable_auto_gating").value)
         self.gating_heartbeat_sec = float(self.get_parameter("gating_heartbeat_sec").value)
         self.autosave_interval_sec = float(self.get_parameter("autosave_interval_sec").value)
@@ -121,6 +135,8 @@ class SemanticMapNode(Node):
             merge_radius_m=float(self.get_parameter("merge_radius_m").value),
             min_observations=int(self.get_parameter("min_observations").value),
             dynamic_ttl_sec=float(self.get_parameter("dynamic_ttl_sec").value),
+            allowed_static_classes=allowed_static,
+            min_static_confidence=min_static_conf,
         )
         self.gate_decider = ZoneGateDecider(
             enter_radius_m=float(self.get_parameter("zone_enter_radius_m").value),
@@ -148,8 +164,10 @@ class SemanticMapNode(Node):
             "received_detections": 0,
             "skipped_invalid_depth": 0,
             "skipped_tf_missing": 0,
+            "skipped_filtered": 0,
             "lidar_matched": 0,
             "lidar_unmatched": 0,
+            "lidar_removed": 0,
         }
         self._last_sent_gate: tuple[bool, bool] | None = None
         self._last_gate_sent_t = 0.0
@@ -181,6 +199,9 @@ class SemanticMapNode(Node):
         )
         yolo_node = str(self.get_parameter("yolo_node_name").value).rstrip("/")
         self.cli_set_params = self.create_client(SetParameters, f"{yolo_node}/set_parameters")
+        self.create_service(Trigger, "/semantic_map/clear", self._on_clear_service)
+        self.create_service(Trigger, "/semantic_map/save", self._on_save_service)
+        self.add_on_set_parameters_callback(self._on_parameters)
         self.create_timer(0.5, self._on_timer)
 
         self.get_logger().info(
@@ -259,12 +280,7 @@ class SemanticMapNode(Node):
                     angle_window_deg=self.lidar_angle_window_deg,
                     max_diff_m=self.lidar_max_diff_m,
                 )
-            if lidar_matched:
-                self.stats["lidar_matched"] += 1
-            else:
-                self.stats["lidar_unmatched"] += 1
-
-            self.store.add_observation(
+            added = self.store.add_observation(
                 raw_class=res.hypothesis.class_id,
                 map_x=mx,
                 map_y=my,
@@ -273,6 +289,13 @@ class SemanticMapNode(Node):
                 timestamp=now,
                 lidar_matched=lidar_matched,
             )
+            if added is None:
+                self.stats["skipped_filtered"] += 1
+                continue
+            if lidar_matched:
+                self.stats["lidar_matched"] += 1
+            else:
+                self.stats["lidar_unmatched"] += 1
 
     def _get_robot_xy(self) -> tuple[float, float] | None:
         try:
@@ -390,8 +413,77 @@ class SemanticMapNode(Node):
 
         self.pub_markers.publish(arr)
 
+    def _on_parameters(self, params: list[Parameter]) -> SetParametersResult:
+        for p in params:
+            if p.name == "remove_object_id" and p.type_ == Parameter.Type.STRING:
+                obj_id = str(p.value).strip()
+                if obj_id:
+                    removed = self.store.remove_object(obj_id)
+                    if removed:
+                        self.get_logger().info(f"Removed semantic object: {obj_id}")
+                        return SetParametersResult(successful=True, reason=f"removed:{obj_id}")
+                    return SetParametersResult(successful=False, reason=f"not_found:{obj_id}")
+        return SetParametersResult(successful=True)
+
+    def _on_clear_service(self, _req: Trigger.Request, resp: Trigger.Response) -> Trigger.Response:
+        count = self.store.clear()
+        resp.success = True
+        resp.message = f"cleared {count} static objects"
+        self.get_logger().info(resp.message)
+        return resp
+
+    def _on_save_service(self, _req: Trigger.Request, resp: Trigger.Response) -> Trigger.Response:
+        target = self.semantic_map_file or Path(f"/tmp/{self.map_id}_semantic.json")
+        try:
+            self.store.save(target)
+            resp.success = True
+            resp.message = f"saved {len(self.store.confirmed_objects())} objects to {target}"
+            self.get_logger().info(resp.message)
+        except Exception as exc:
+            resp.success = False
+            resp.message = f"save failed: {exc}"
+            self.get_logger().error(resp.message)
+        return resp
+
+    def _update_lidar_presence(self, now: float) -> None:
+        if self.latest_scan is None or not self.store.static_objects:
+            return
+        try:
+            tf_laser_from_map = self.tf_buffer.lookup_transform(
+                self.laser_frame, self.map_frame, Time(), timeout=Duration(seconds=0.0)
+            )
+        except TransformException:
+            return
+
+        scan = self.latest_scan
+        for obj_id in list(self.store.static_objects.keys()):
+            obj = self.store.static_objects.get(obj_id)
+            if obj is None or obj.lidar_matches <= 0:
+                continue
+            if obj.label in self.store.protected_static_classes:
+                continue
+            lx, ly, _ = _transform_point((obj.x, obj.y, obj.z), tf_laser_from_map)
+            status = check_lidar_presence(
+                lx,
+                ly,
+                scan.ranges,
+                scan.angle_min,
+                scan.angle_increment,
+                range_min=scan.range_min,
+                range_max=scan.range_max,
+                angle_window_deg=self.lidar_angle_window_deg,
+                max_diff_m=self.lidar_max_diff_m,
+                clear_margin_m=self.lidar_clear_margin_m,
+            )
+            if self.store.apply_lidar_presence(
+                obj_id, status, now=now, absent_ttl_sec=self.lidar_absent_ttl_sec
+            ):
+                self.stats["lidar_removed"] += 1
+                self.get_logger().info(f"Removed cleared object via LiDAR TTL: {obj_id}")
+
     def _on_timer(self) -> None:
         now = time.monotonic()
+        self._update_lidar_presence(now)
         robot_xy = self._get_robot_xy()
         decision = self.gate_decider.decide(
             robot_xy,

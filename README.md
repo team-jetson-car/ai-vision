@@ -18,7 +18,8 @@ RealSense D435 RGB-D 영상과 LiDAR `/scan`·TF2를 융합해 다음 기능을 
 
 ```text
 ai-vision/
-├── src/yolo_perception/        # ROS 2 Jazzy 패키지 (yolo_node, semantic_map_node, 테스트 18종)
+├── src/yolo_perception/        # ROS 2 Jazzy 패키지 (yolo_node, semantic_map_node, monitor_ui, 테스트)
+├── maps/                       # Nav2 배경 지도(.yaml/.pgm) 및 시맨틱 맵 JSON
 ├── docs/
 │   ├── PROJECT_CONTEXT.md      # 모델 선정 근거·실험·벤치마크 전체 기록
 │   ├── vision-interfaces.md    # 팀 인터페이스 초안
@@ -52,7 +53,10 @@ ai-vision/
 - `semantic_map_node`:
   - `map_id` (`"classroom"`), `mapping_mode` (`true`), `semantic_map_file` (`""`)
   - `publish_camera_tf` (`true`), `camera_xyz` (`[0.12, 0.0, 0.14]` 임시값), `camera_rpy` (`[0.0, 0.0, 0.0]`)
+  - `allowed_static_classes` (기본 `["traffic_light", "stop sign", "chair", "bench", "potted plant", "bottle"]`, `[""]` 시 전체 허용)
+  - `min_static_confidence` (`0.40`), `lidar_absent_ttl_sec` (`4.0`, `0.0` 시 자동 삭제 끔), `lidar_clear_margin_m` (`0.35`)
   - `zone_enter_radius_m` (`2.0`), `zone_exit_radius_m` (`2.4`), `enable_auto_gating` (`true`)
+  - 관리 서비스/파라미터: `/semantic_map/clear`, `/semantic_map/save` (`std_srvs/srv/Trigger`), `remove_object_id` (`SetParameters`)
 
 > 인터페이스(토픽명, 프레임, 좌표 단위, 클래스 ID, `ROS_DOMAIN_ID=60`) 변경 시 반드시 팀원과 사전 공유합니다.
 
@@ -86,8 +90,20 @@ ros2 run --prefix "$HOME/yolo_venv/bin/python" yolo_perception yolo_node --ros-a
 ```bash
 ros2 run yolo_perception semantic_map_node --ros-args \
   -p map_id:=classroom -p mapping_mode:=true \
-  -p semantic_map_file:="$HOME/maps/classroom_semantic.json"
+  -p semantic_map_file:="$PWD/maps/classroom_semantic.json"
 ```
+
+### 4. PyQt5 원격 관제 UI 실행 (WSL2 / 로컬)
+```bash
+export ROS_DOMAIN_ID=60
+source /opt/ros/jazzy/setup.bash
+source install/setup.bash
+
+ros2 run yolo_perception monitor_ui
+# Nav2 배경 지도(.yaml/.pgm)를 미리 띄우려면:
+ros2 run yolo_perception monitor_ui --map-yaml "$PWD/maps/classroom.yaml"
+```
+*(특정 맵에 고정되지 않으며, `/map` 토픽이나 `--map-yaml` 파일, `/semantic_map/objects`의 `map_id`를 범용 표시합니다.)*
 
 ---
 

@@ -29,3 +29,6 @@ runs/
 .env.*
 *.pem
 *.key
+
+# Temporary semantic map test outputs
+maps/*_test.json

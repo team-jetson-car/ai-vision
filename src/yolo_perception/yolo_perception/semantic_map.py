@@ -23,6 +23,21 @@ DYNAMIC_CLASSES = frozenset({
     "truck",
 })
 
+DEFAULT_ALLOWED_STATIC_CLASSES = (
+    "traffic_light",
+    "stop sign",
+    "chair",
+    "bench",
+    "potted plant",
+    "bottle",
+)
+
+# Protected from LiDAR ray-clearing deletion (elevated/safety landmarks)
+DEFAULT_PROTECTED_STATIC_CLASSES = (
+    "traffic_light",
+    "stop sign",
+)
+
 
 def is_valid_depth_point(
     x: float,
@@ -95,6 +110,52 @@ def match_lidar_range(
     return False, cam_r, lidar_r
 
 
+def check_lidar_presence(
+    laser_x: float,
+    laser_y: float,
+    ranges: Sequence[float],
+    angle_min: float,
+    angle_increment: float,
+    range_min: float = 0.05,
+    range_max: float = 12.0,
+    angle_window_deg: float = 3.0,
+    max_diff_m: float = 0.35,
+    clear_margin_m: float = 0.35,
+) -> str:
+    """Check whether a previously mapped object is still present in a 360-deg LiDAR scan.
+
+    Returns one of: "present", "cleared", "occluded", "unknown".
+    """
+    obj_r = math.hypot(laser_x, laser_y)
+    if obj_r <= 1e-6 or not ranges or angle_increment == 0.0:
+        return "unknown"
+
+    obj_angle = math.atan2(laser_y, laser_x)
+    win = math.radians(angle_window_deg)
+    hits: list[float] = []
+    for idx, r in enumerate(ranges):
+        if not math.isfinite(r) or r < range_min or r > range_max:
+            continue
+        beam_angle = angle_min + idx * angle_increment
+        diff = math.atan2(math.sin(beam_angle - obj_angle), math.cos(beam_angle - obj_angle))
+        if abs(diff) <= win:
+            hits.append(float(r))
+
+    if not hits:
+        return "unknown"
+
+    hits.sort()
+    mid = len(hits) // 2
+    lidar_r = hits[mid] if len(hits) % 2 == 1 else 0.5 * (hits[mid - 1] + hits[mid])
+    if abs(lidar_r - obj_r) <= max_diff_m:
+        return "present"
+    if lidar_r > obj_r + clear_margin_m:
+        return "cleared"
+    if lidar_r < obj_r - clear_margin_m:
+        return "occluded"
+    return "present"
+
+
 @dataclass
 class SemanticObject:
     object_id: str
@@ -107,11 +168,19 @@ class SemanticObject:
     lidar_matches: int = 0
     last_state: str | None = None
     last_seen: float = 0.0
+    last_lidar_seen: float = 0.0
+    absent_since: float | None = None
+    presence: str = "camera"
 
     def is_confirmed(self, min_observations: int) -> bool:
         return self.observations >= min_observations
 
-    def to_dict(self, min_observations: int) -> dict:
+    def to_dict(self, min_observations: int, now: float | None = None) -> dict:
+        absent_sec = (
+            round(max(0.0, now - self.absent_since), 2)
+            if (now is not None and self.absent_since is not None)
+            else 0.0
+        )
         return {
             "object_id": self.object_id,
             "label": self.label,
@@ -126,6 +195,8 @@ class SemanticObject:
             "lidar_matched": self.lidar_matches > 0,
             "confirmed": self.is_confirmed(min_observations),
             "last_state": self.last_state,
+            "presence": self.presence,
+            "absent_sec": absent_sec,
         }
 
 
@@ -159,11 +230,21 @@ class SemanticMapStore:
         merge_radius_m: float = 0.60,
         min_observations: int = 3,
         dynamic_ttl_sec: float = 1.5,
+        allowed_static_classes: Sequence[str] = (),
+        min_static_confidence: float = 0.0,
+        protected_static_classes: Sequence[str] = DEFAULT_PROTECTED_STATIC_CLASSES,
     ) -> None:
         self.map_id = str(map_id)
         self.merge_radius_m = float(merge_radius_m)
         self.min_observations = int(min_observations)
         self.dynamic_ttl_sec = float(dynamic_ttl_sec)
+        self.allowed_static_classes = frozenset(
+            s.strip() for s in allowed_static_classes if s and s.strip()
+        )
+        self.min_static_confidence = float(min_static_confidence)
+        self.protected_static_classes = frozenset(
+            s.strip() for s in protected_static_classes if s and s.strip()
+        )
         self.static_objects: dict[str, SemanticObject] = {}
         self.dynamic_objects: list[DynamicObject] = []
         self._next_idx = 1
@@ -177,7 +258,7 @@ class SemanticMapStore:
         confidence: float,
         timestamp: float,
         lidar_matched: bool = False,
-    ) -> SemanticObject | DynamicObject:
+    ) -> SemanticObject | DynamicObject | None:
         label, signal_color = canonical_label(raw_class)
         if is_dynamic_class(label):
             obj = DynamicObject(
@@ -191,6 +272,11 @@ class SemanticMapStore:
             self.dynamic_objects.append(obj)
             self.prune_dynamic(timestamp)
             return obj
+
+        if self.allowed_static_classes and label != "traffic_light" and label not in self.allowed_static_classes:
+            return None
+        if float(confidence) < self.min_static_confidence:
+            return None
 
         best_obj: SemanticObject | None = None
         best_dist = self.merge_radius_m
@@ -216,6 +302,9 @@ class SemanticMapStore:
                 lidar_matches=1 if lidar_matched else 0,
                 last_state=signal_color,
                 last_seen=float(timestamp),
+                last_lidar_seen=float(timestamp) if lidar_matched else 0.0,
+                absent_since=None,
+                presence="lidar_present" if lidar_matched else "camera",
             )
             self.static_objects[obj_id] = best_obj
             return best_obj
@@ -229,10 +318,59 @@ class SemanticMapStore:
         best_obj.confidence = max(best_obj.confidence * 0.9, float(confidence))
         if lidar_matched:
             best_obj.lidar_matches += 1
+            best_obj.last_lidar_seen = float(timestamp)
+            best_obj.presence = "lidar_present"
+        else:
+            best_obj.presence = "camera"
+        best_obj.absent_since = None
         if signal_color is not None:
             best_obj.last_state = signal_color
         best_obj.last_seen = float(timestamp)
         return best_obj
+
+    def apply_lidar_presence(
+        self,
+        object_id: str,
+        status: str,
+        now: float,
+        absent_ttl_sec: float = 4.0,
+    ) -> bool:
+        """Update presence state from a 360-deg LiDAR check; returns True if removed."""
+        obj = self.static_objects.get(object_id)
+        if obj is None or obj.lidar_matches <= 0 or obj.label in self.protected_static_classes:
+            return False
+
+        if status == "present":
+            obj.last_lidar_seen = float(now)
+            obj.absent_since = None
+            obj.presence = "lidar_present"
+            return False
+        if status == "occluded":
+            obj.absent_since = None
+            obj.presence = "occluded"
+            return False
+        if status == "cleared":
+            if absent_ttl_sec <= 0.0:
+                return False
+            if obj.absent_since is None:
+                obj.absent_since = float(now)
+            obj.presence = "lidar_absent"
+            if (float(now) - obj.absent_since) >= float(absent_ttl_sec):
+                del self.static_objects[object_id]
+                return True
+        return False
+
+    def clear(self) -> int:
+        """Remove all static and dynamic objects; returns removed static object count."""
+        removed = len(self.static_objects)
+        self.static_objects.clear()
+        self.dynamic_objects.clear()
+        self._next_idx = 1
+        return removed
+
+    def remove_object(self, object_id: str) -> bool:
+        """Remove a single static object by ID."""
+        return self.static_objects.pop(str(object_id), None) is not None
 
     def prune_dynamic(self, now: float) -> None:
         cutoff = now - self.dynamic_ttl_sec
@@ -267,8 +405,8 @@ class SemanticMapStore:
                 if robot_pose_map is not None
                 else None
             ),
-            "confirmed_objects": [o.to_dict(self.min_observations) for o in confirmed],
-            "traffic_light_zones": [o.to_dict(self.min_observations) for o in zones],
+            "confirmed_objects": [o.to_dict(self.min_observations, now=now) for o in confirmed],
+            "traffic_light_zones": [o.to_dict(self.min_observations, now=now) for o in zones],
             "dynamic_objects": [o.to_dict() for o in self.dynamic_objects],
             "gating_command": gating_command,
             "stats": stats,
