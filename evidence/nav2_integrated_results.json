@@ -1,0 +1,609 @@
+{
+  "timestamp": "2026-12-28 18:08:59 KST",
+  "ros_domain_id": "60",
+  "mode": "STM32-less integrated bench (LiDAR + RF2O + Nav2 classroom.yaml + D435 + 2-engine YOLO)",
+  "engines": {
+    "primary": "/home/jetson/jetson-benchmarks/dual-trt-1224/yolo11n_coco_fp16.engine",
+    "signal": "/home/jetson/jetson-benchmarks/dual-trt-1224/yolo11s_traffic_light_fp16.engine"
+  },
+  "mem_start": {
+    "MemTotal": 7546.1,
+    "MemAvailable": 6179.7,
+    "SwapTotal": 2048.0,
+    "SwapFree": 2048.0,
+    "SwapUsed": 0.0
+  },
+  "nav2_startup": {
+    "all_active": true,
+    "wait_s": 53.6,
+    "states": {
+      "/map_server": "active [3]",
+      "/amcl": "active [3]",
+      "/planner_server": "active [3]",
+      "/controller_server": "active [3]",
+      "/collision_monitor": "active [3]",
+      "/bt_navigator": "active [3]"
+    }
+  },
+  "phase0_baseline": {
+    "duration_s": 15.01,
+    "scan_hz": 7.33,
+    "odom_rf2o_hz": 7.33,
+    "d435_rgb_hz": 27.05,
+    "d435_depth_hz": 26.38,
+    "detections": null,
+    "annotated_image": null,
+    "e2e_latency_ms": null,
+    "class_counts": {},
+    "signal_detections": 0,
+    "sample_depth_xyz": [],
+    "sys_mem": {
+      "MemTotal": 7546.1,
+      "MemAvailable": 5821.0,
+      "SwapTotal": 2048.0,
+      "SwapFree": 2048.0,
+      "SwapUsed": 0.0
+    },
+    "tegrastats": {
+      "count": 30,
+      "cpu_avg_pct": {
+        "mean": 33.3,
+        "min": 30.2,
+        "max": 37.2
+      },
+      "gpu_pct": {
+        "mean": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "ram_used_mb": {
+        "mean": 1569.9,
+        "min": 1568.0,
+        "max": 1572.0
+      },
+      "cpu_temp_c": {
+        "mean": 50.5,
+        "min": 50.3,
+        "max": 50.7
+      },
+      "gpu_temp_c": {
+        "mean": 52.5,
+        "min": 52.3,
+        "max": 52.8
+      },
+      "vdd_in_mw": {
+        "mean": 6756.0,
+        "min": 6676.0,
+        "max": 6904.0
+      }
+    }
+  },
+  "yolo_init_mem": {
+    "pid": 9502,
+    "VmHWM": 27.7,
+    "VmRSS": 27.7
+  },
+  "phase1_on_30s": {
+    "duration_s": 30.03,
+    "scan_hz": 7.33,
+    "odom_rf2o_hz": 7.36,
+    "d435_rgb_hz": 10.36,
+    "d435_depth_hz": 24.78,
+    "detections": {
+      "count": 585,
+      "fps": 19.48,
+      "mean_ms": 51.17,
+      "p50_ms": 37.25,
+      "p95_ms": 113.78,
+      "p99_ms": 196.72
+    },
+    "annotated_image": {
+      "count": 478,
+      "fps": 15.92,
+      "mean_ms": 62.68,
+      "p50_ms": 43.66,
+      "p95_ms": 157.59,
+      "p99_ms": 200.86
+    },
+    "e2e_latency_ms": {
+      "count": 585,
+      "mean_ms": 100.88,
+      "p50_ms": 80.03,
+      "p95_ms": 187.35,
+      "max_ms": 623.65
+    },
+    "class_counts": {
+      "chair": 188,
+      "suitcase": 41,
+      "tv": 2,
+      "person": 15
+    },
+    "signal_detections": 0,
+    "sample_depth_xyz": [
+      {
+        "class": "person",
+        "score": 0.296,
+        "z_m": 5.055
+      },
+      {
+        "class": "person",
+        "score": 0.513,
+        "z_m": 5.183
+      },
+      {
+        "class": "person",
+        "score": 0.64,
+        "z_m": 5.365
+      },
+      {
+        "class": "person",
+        "score": 0.57,
+        "z_m": 5.56
+      },
+      {
+        "class": "person",
+        "score": 0.423,
+        "z_m": 5.461
+      }
+    ],
+    "yolo_mem": {
+      "pid": 9502,
+      "VmHWM": 27.7,
+      "VmRSS": 27.7
+    },
+    "sys_mem": {
+      "MemTotal": 7546.1,
+      "MemAvailable": 4650.5,
+      "SwapTotal": 2048.0,
+      "SwapFree": 2048.0,
+      "SwapUsed": 0.0
+    },
+    "tegrastats": {
+      "count": 59,
+      "cpu_avg_pct": {
+        "mean": 41.5,
+        "min": 36.5,
+        "max": 48.0
+      },
+      "gpu_pct": {
+        "mean": 21.5,
+        "min": 0.0,
+        "max": 63.0
+      },
+      "ram_used_mb": {
+        "mean": 2756.9,
+        "min": 2743.0,
+        "max": 2775.0
+      },
+      "cpu_temp_c": {
+        "mean": 51.9,
+        "min": 51.2,
+        "max": 52.7
+      },
+      "gpu_temp_c": {
+        "mean": 54.4,
+        "min": 53.6,
+        "max": 55.2
+      },
+      "vdd_in_mw": {
+        "mean": 9314.8,
+        "min": 8477.0,
+        "max": 10385.0
+      }
+    }
+  },
+  "phase2_off_30s": {
+    "duration_s": 30.01,
+    "scan_hz": 7.33,
+    "odom_rf2o_hz": 7.33,
+    "d435_rgb_hz": 4.4,
+    "d435_depth_hz": 26.96,
+    "detections": {
+      "count": 568,
+      "fps": 18.93,
+      "mean_ms": 52.85,
+      "p50_ms": 36.96,
+      "p95_ms": 108.88,
+      "p99_ms": 169.23
+    },
+    "annotated_image": {
+      "count": 505,
+      "fps": 16.83,
+      "mean_ms": 59.46,
+      "p50_ms": 39.66,
+      "p95_ms": 136.17,
+      "p99_ms": 177.0
+    },
+    "e2e_latency_ms": {
+      "count": 568,
+      "mean_ms": 74.11,
+      "p50_ms": 64.44,
+      "p95_ms": 99.02,
+      "max_ms": 609.18
+    },
+    "class_counts": {
+      "chair": 155,
+      "suitcase": 37,
+      "tv": 1
+    },
+    "signal_detections": 0,
+    "sample_depth_xyz": [],
+    "yolo_mem": {
+      "pid": 9502,
+      "VmHWM": 27.7,
+      "VmRSS": 27.7
+    },
+    "sys_mem": {
+      "MemTotal": 7546.1,
+      "MemAvailable": 4647.6,
+      "SwapTotal": 2048.0,
+      "SwapFree": 2048.0,
+      "SwapUsed": 0.0
+    },
+    "tegrastats": {
+      "count": 60,
+      "cpu_avg_pct": {
+        "mean": 40.2,
+        "min": 36.0,
+        "max": 43.8
+      },
+      "gpu_pct": {
+        "mean": 7.9,
+        "min": 0.0,
+        "max": 27.0
+      },
+      "ram_used_mb": {
+        "mean": 2746.5,
+        "min": 2741.0,
+        "max": 2750.0
+      },
+      "cpu_temp_c": {
+        "mean": 52.0,
+        "min": 51.7,
+        "max": 52.3
+      },
+      "gpu_temp_c": {
+        "mean": 54.3,
+        "min": 54.0,
+        "max": 54.8
+      },
+      "vdd_in_mw": {
+        "mean": 7783.4,
+        "min": 7459.0,
+        "max": 8200.0
+      }
+    }
+  },
+  "gating_check": {
+    "init": {
+      "zone_state_known": false,
+      "enable_signal_detector": true
+    },
+    "reject_off_when_unknown": {
+      "result": [
+        [
+          false,
+          "Rejected: zone_state_known is False (strict Fail-safe keeps signal detector ON)"
+        ]
+      ],
+      "param_ms": 5.0,
+      "after": {
+        "zone_state_known": false,
+        "enable_signal_detector": true
+      }
+    },
+    "known_true_stays_on": {
+      "result": [
+        [
+          true,
+          ""
+        ]
+      ],
+      "param_ms": 2.42,
+      "after": {
+        "zone_state_known": true,
+        "enable_signal_detector": true
+      }
+    },
+    "explicit_off": {
+      "result": [
+        [
+          true,
+          ""
+        ]
+      ],
+      "param_ms": 2.94,
+      "after": {
+        "zone_state_known": true,
+        "enable_signal_detector": false
+      }
+    },
+    "auto_revert_on_unknown": {
+      "result": [
+        [
+          true,
+          ""
+        ]
+      ],
+      "param_ms": 14.76,
+      "after": {
+        "zone_state_known": false,
+        "enable_signal_detector": false
+      }
+    }
+  },
+  "phase3_alternating_60s": {
+    "segments": [
+      {
+        "duration_s": 14.5,
+        "scan_hz": 7.31,
+        "odom_rf2o_hz": 7.38,
+        "d435_rgb_hz": 10.55,
+        "d435_depth_hz": 24.75,
+        "detections": {
+          "count": 283,
+          "fps": 19.51,
+          "mean_ms": 51.2,
+          "p50_ms": 36.25,
+          "p95_ms": 110.39,
+          "p99_ms": 210.21
+        },
+        "annotated_image": {
+          "count": 234,
+          "fps": 16.13,
+          "mean_ms": 61.71,
+          "p50_ms": 41.54,
+          "p95_ms": 138.0,
+          "p99_ms": 249.5
+        },
+        "e2e_latency_ms": {
+          "count": 283,
+          "mean_ms": 91.39,
+          "p50_ms": 78.06,
+          "p95_ms": 133.93,
+          "max_ms": 510.35
+        },
+        "class_counts": {
+          "chair": 86,
+          "suitcase": 16
+        },
+        "signal_detections": 0,
+        "sample_depth_xyz": [],
+        "mode": "ON",
+        "yolo_mem": {
+          "pid": 9502,
+          "VmHWM": 27.7,
+          "VmRSS": 27.7
+        }
+      },
+      {
+        "duration_s": 14.5,
+        "scan_hz": 7.31,
+        "odom_rf2o_hz": 7.31,
+        "d435_rgb_hz": 6.14,
+        "d435_depth_hz": 26.06,
+        "detections": {
+          "count": 274,
+          "fps": 18.89,
+          "mean_ms": 52.79,
+          "p50_ms": 36.47,
+          "p95_ms": 102.95,
+          "p99_ms": 167.36
+        },
+        "annotated_image": {
+          "count": 245,
+          "fps": 16.89,
+          "mean_ms": 59.21,
+          "p50_ms": 39.1,
+          "p95_ms": 130.41,
+          "p99_ms": 176.65
+        },
+        "e2e_latency_ms": {
+          "count": 274,
+          "mean_ms": 72.49,
+          "p50_ms": 67.07,
+          "p95_ms": 99.85,
+          "max_ms": 251.38
+        },
+        "class_counts": {
+          "bicycle": 10,
+          "person": 1,
+          "chair": 35,
+          "tv": 234,
+          "suitcase": 7,
+          "car": 12
+        },
+        "signal_detections": 0,
+        "sample_depth_xyz": [
+          {
+            "class": "person",
+            "score": 0.258,
+            "z_m": 0.321
+          },
+          {
+            "class": "tv",
+            "score": 0.294,
+            "z_m": 0.196
+          },
+          {
+            "class": "tv",
+            "score": 0.288,
+            "z_m": 0.197
+          },
+          {
+            "class": "tv",
+            "score": 0.261,
+            "z_m": 0.197
+          },
+          {
+            "class": "tv",
+            "score": 0.278,
+            "z_m": 0.196
+          }
+        ],
+        "mode": "OFF",
+        "yolo_mem": {
+          "pid": 9502,
+          "VmHWM": 27.7,
+          "VmRSS": 27.7
+        }
+      },
+      {
+        "duration_s": 14.52,
+        "scan_hz": 7.3,
+        "odom_rf2o_hz": 7.3,
+        "d435_rgb_hz": 9.29,
+        "d435_depth_hz": 24.85,
+        "detections": {
+          "count": 270,
+          "fps": 18.59,
+          "mean_ms": 53.68,
+          "p50_ms": 37.32,
+          "p95_ms": 137.35,
+          "p99_ms": 206.12
+        },
+        "annotated_image": {
+          "count": 203,
+          "fps": 13.98,
+          "mean_ms": 71.35,
+          "p50_ms": 57.92,
+          "p95_ms": 174.26,
+          "p99_ms": 275.74
+        },
+        "e2e_latency_ms": {
+          "count": 270,
+          "mean_ms": 91.95,
+          "p50_ms": 81.22,
+          "p95_ms": 119.2,
+          "max_ms": 493.01
+        },
+        "class_counts": {
+          "tv": 270,
+          "car": 31
+        },
+        "signal_detections": 0,
+        "sample_depth_xyz": [],
+        "mode": "ON",
+        "yolo_mem": {
+          "pid": 9502,
+          "VmHWM": 27.7,
+          "VmRSS": 27.7
+        }
+      },
+      {
+        "duration_s": 14.51,
+        "scan_hz": 7.3,
+        "odom_rf2o_hz": 7.3,
+        "d435_rgb_hz": 5.51,
+        "d435_depth_hz": 26.46,
+        "detections": {
+          "count": 293,
+          "fps": 20.19,
+          "mean_ms": 49.59,
+          "p50_ms": 34.82,
+          "p95_ms": 101.52,
+          "p99_ms": 237.86
+        },
+        "annotated_image": {
+          "count": 249,
+          "fps": 17.16,
+          "mean_ms": 58.38,
+          "p50_ms": 36.8,
+          "p95_ms": 107.93,
+          "p99_ms": 217.32
+        },
+        "e2e_latency_ms": {
+          "count": 293,
+          "mean_ms": 83.53,
+          "p50_ms": 68.44,
+          "p95_ms": 130.4,
+          "max_ms": 476.36
+        },
+        "class_counts": {
+          "tv": 293,
+          "car": 46
+        },
+        "signal_detections": 0,
+        "sample_depth_xyz": [],
+        "mode": "OFF",
+        "yolo_mem": {
+          "pid": 9502,
+          "VmHWM": 27.7,
+          "VmRSS": 27.7
+        }
+      }
+    ],
+    "yolo_mem_before": {
+      "pid": 9502,
+      "VmHWM": 27.7,
+      "VmRSS": 27.7
+    },
+    "yolo_mem_after": {
+      "pid": 9502,
+      "VmHWM": 27.7,
+      "VmRSS": 27.7
+    },
+    "yolo_rss_delta_mb": 0.0,
+    "sys_mem_before": {
+      "MemTotal": 7546.1,
+      "MemAvailable": 4647.6,
+      "SwapTotal": 2048.0,
+      "SwapFree": 2048.0,
+      "SwapUsed": 0.0
+    },
+    "sys_mem_after": {
+      "MemTotal": 7546.1,
+      "MemAvailable": 4646.0,
+      "SwapTotal": 2048.0,
+      "SwapFree": 2048.0,
+      "SwapUsed": 0.0
+    },
+    "tegrastats": {
+      "count": 118,
+      "cpu_avg_pct": {
+        "mean": 41.1,
+        "min": 36.5,
+        "max": 54.2
+      },
+      "gpu_pct": {
+        "mean": 16.2,
+        "min": 0.0,
+        "max": 62.0
+      },
+      "ram_used_mb": {
+        "mean": 2751.6,
+        "min": 2745.0,
+        "max": 2758.0
+      },
+      "cpu_temp_c": {
+        "mean": 52.5,
+        "min": 51.9,
+        "max": 53.0
+      },
+      "gpu_temp_c": {
+        "mean": 55.0,
+        "min": 54.3,
+        "max": 55.8
+      },
+      "vdd_in_mw": {
+        "mean": 8542.0,
+        "min": 7539.0,
+        "max": 10148.0
+      }
+    },
+    "nav2_states_end": {
+      "/map_server": "active [3]",
+      "/amcl": "active [3]",
+      "/planner_server": "active [3]",
+      "/controller_server": "active [3]",
+      "/collision_monitor": "active [3]",
+      "/bt_navigator": "active [3]"
+    },
+    "nav2_all_active_end": true,
+    "proc_alive": {
+      "nav2": true,
+      "d435": true,
+      "yolo": true
+    }
+  }
+}

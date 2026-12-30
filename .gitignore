@@ -1,0 +1,31 @@
+# ROS 2 build output
+/build/
+/install/
+/log/
+
+# Python environments and caches
+.venv/
+venv/
+yolo_venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Local experiments, recordings and model weights
+benchmarks/
+runs/
+*.mcap
+*.db3
+*.bag
+*.pt
+*.onnx
+*.engine
+
+# Local configuration and credentials
+.env
+.env.*
+*.pem
+*.key

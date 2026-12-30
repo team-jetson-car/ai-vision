@@ -1,0 +1,76 @@
+{
+  "memory": {
+    "init": {
+      "proc": {"VmHWM": 582.1, "VmRSS": 582.1},
+      "sys": {"MemTotal": 7546.1, "MemFree": 2269.6, "MemAvailable": 4675.9}
+    },
+    "after_11n": {
+      "proc": {"VmHWM": 1733.5, "VmRSS": 1733.5},
+      "sys": {"MemTotal": 7546.1, "MemFree": 1532.6, "MemAvailable": 4094.6}
+    },
+    "after_both": {
+      "proc": {"VmHWM": 1773.2, "VmRSS": 1773.2},
+      "sys": {"MemTotal": 7546.1, "MemFree": 1501.3, "MemAvailable": 4063.5}
+    },
+    "final": {
+      "proc": {"VmHWM": 1778.7, "VmRSS": 1778.7},
+      "sys": {"MemTotal": 7546.1, "MemFree": 1500.7, "MemAvailable": 4065.0}
+    }
+  },
+  "engine_bytes": {
+    "11n": 8031956,
+    "11s": 22196052
+  },
+  "signal_deployment_name": "yolo11s_traffic_light",
+  "signal_provenance": "E+LCD+P (run/weights/best.pt, sha256 bbccadf74a7becfe0b6310a4da6d2759d5cb0a04cc1e7939d948cd753ceb7adb)",
+  "trtexec_standalone": {
+    "11n": {"qps": 259.842, "mean_ms": 4.2997, "median_ms": 4.2981, "p95_ms": 4.31934, "p99_ms": 4.34668, "gpu_compute_mean_ms": 3.84387},
+    "11s": {"qps": 151.658, "mean_ms": 7.00713, "median_ms": 7.03564, "p95_ms": 7.4187, "p99_ms": 7.48962, "gpu_compute_mean_ms": 6.5828}
+  },
+  "highway_11n_only": {"mean_ms": 10.37, "p50_ms": 9.5, "p95_ms": 14.26, "p99_ms": 15.14, "fps": 96.5},
+  "urban_11n_plus_11s": {
+    "total": {"mean_ms": 21.01, "p50_ms": 20.71, "p95_ms": 25.29, "p99_ms": 27.91, "fps": 47.6},
+    "11n": {"mean_ms": 9.16, "p50_ms": 8.11, "p95_ms": 12.79, "p99_ms": 15.27, "fps": 109.2},
+    "11s": {"mean_ms": 11.85, "p50_ms": 10.93, "p95_ms": 15.55, "p99_ms": 16.85, "fps": 84.4}
+  },
+  "accuracy": {
+    "11n_fp16_own_test_person": {
+      "gt_persons": 82,
+      "pred_persons": 94,
+      "pred_area_med_pct": 10.2,
+      "TP": 75,
+      "FP": 19,
+      "FN": 7,
+      "P": 0.7979,
+      "R": 0.9146,
+      "F1": 0.8523,
+      "by_session_tp_fp_fn": {"182033": [30, 11, 3], "182044": [27, 7, 3], "182108": [18, 1, 1]}
+    },
+    "11s_fp16_own_signals_30": {
+      "total": 30,
+      "correct": 30,
+      "wrong_color": 0,
+      "miss": 0,
+      "confusion": {"traffic_light_green->traffic_light_green": 10, "traffic_light_red->traffic_light_red": 10, "traffic_light_yellow->traffic_light_yellow": 10}
+    },
+    "11s_fp16_lcd1221_signals_25": {
+      "total": 25,
+      "correct": 23,
+      "wrong_color": 0,
+      "miss": 2,
+      "confusion": {"traffic_light_green->traffic_light_green": 10, "traffic_light_red->MISS": 1, "traffic_light_red->traffic_light_red": 9, "traffic_light_yellow->MISS": 1, "traffic_light_yellow->traffic_light_yellow": 4}
+    },
+    "11s_fp16_own_test_person": {
+      "gt_persons": 82,
+      "pred_persons": 87,
+      "pred_area_med_pct": 16.5,
+      "TP": 38,
+      "FP": 49,
+      "FN": 44,
+      "P": 0.4368,
+      "R": 0.4634,
+      "F1": 0.4497,
+      "by_session_tp_fp_fn": {"182033": [9, 23, 24], "182044": [11, 21, 19], "182108": [18, 5, 1]}
+    }
+  }
+}

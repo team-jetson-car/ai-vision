@@ -1,0 +1,289 @@
+{
+  "group_box_widths_px": {
+    "own-horizontal-3-LCD-test": {
+      "n": 30,
+      "w_min": 106.0,
+      "w_med": 107.5
+    },
+    "horizontal-3-LCD-1221": {
+      "n": 25,
+      "w_min": 231.7,
+      "w_med": 245.0
+    },
+    "lowlight-18": {
+      "n": 18,
+      "w_min": 20.0,
+      "w_med": 39.0
+    },
+    "lobby-orig-25": {
+      "n": 25,
+      "w_min": 29.0,
+      "w_med": 29.0
+    },
+    "own-horiz-sim-0.50x": {
+      "n": 30,
+      "w_min": 53.0,
+      "w_med": 53.8
+    },
+    "own-horiz-sim-0.35x": {
+      "n": 30,
+      "w_min": 37.1,
+      "w_med": 37.6
+    },
+    "own-horiz-sim-0.25x": {
+      "n": 30,
+      "w_min": 26.5,
+      "w_med": 26.9
+    }
+  },
+  "models": {
+    "E+LCD+P": {
+      "weights": "/home/ubuntu/jetson_car/jetson/benchmarks/lobby/augmentation/size-1218/E-lcd-own-90-person/run/weights/best.pt",
+      "sha256": "bbccadf74a7becfe0b6310a4da6d2759d5cb0a04cc1e7939d948cd753ceb7adb",
+      "val_18": {
+        "mAP50_95": 96.23,
+        "mAP50": 99.5,
+        "P": 96.31,
+        "R": 98.3
+      },
+      "groups": {
+        "own-horizontal-3-LCD-test": {
+          "total": 30,
+          "correct": 30,
+          "wrong": 0,
+          "missed": 0,
+          "mean_conf": 0.823,
+          "errors": []
+        },
+        "horizontal-3-LCD-1221": {
+          "total": 25,
+          "correct": 22,
+          "wrong": 1,
+          "missed": 2,
+          "mean_conf": 0.892,
+          "errors": [
+            "green->red"
+          ]
+        },
+        "lowlight-18": {
+          "total": 18,
+          "correct": 18,
+          "wrong": 0,
+          "missed": 0,
+          "mean_conf": 0.888,
+          "errors": []
+        },
+        "lobby-orig-25": {
+          "total": 25,
+          "correct": 21,
+          "wrong": 4,
+          "missed": 0,
+          "mean_conf": 0.943,
+          "errors": [
+            "yellow->green",
+            "yellow->green",
+            "yellow->green",
+            "yellow->green"
+          ]
+        },
+        "own-horiz-sim-0.50x": {
+          "total": 30,
+          "correct": 0,
+          "wrong": 0,
+          "missed": 30,
+          "mean_conf": null,
+          "errors": []
+        },
+        "own-horiz-sim-0.35x": {
+          "total": 30,
+          "correct": 0,
+          "wrong": 0,
+          "missed": 30,
+          "mean_conf": null,
+          "errors": []
+        },
+        "own-horiz-sim-0.25x": {
+          "total": 30,
+          "correct": 0,
+          "wrong": 0,
+          "missed": 30,
+          "mean_conf": null,
+          "errors": []
+        }
+      }
+    },
+    "E+LCD+P+Dist": {
+      "weights": "/home/ubuntu/jetson_car/jetson/benchmarks/lobby/augmentation/size-1218/E-lcd-own-90-person-dist/run/weights/best.pt",
+      "sha256": "d1b70e5bd380dcea78227c5b2221c575c25028ab0e219060b0ef8a321dc835d6",
+      "val_18": {
+        "mAP50_95": 94.44,
+        "mAP50": 99.5,
+        "P": 91.62,
+        "R": 97.54
+      },
+      "groups": {
+        "own-horizontal-3-LCD-test": {
+          "total": 30,
+          "correct": 23,
+          "wrong": 7,
+          "missed": 0,
+          "mean_conf": 0.864,
+          "errors": [
+            "red->green",
+            "red->green",
+            "red->green",
+            "red->green",
+            "red->green",
+            "red->green",
+            "red->green"
+          ]
+        },
+        "horizontal-3-LCD-1221": {
+          "total": 25,
+          "correct": 22,
+          "wrong": 0,
+          "missed": 3,
+          "mean_conf": 0.881,
+          "errors": []
+        },
+        "lowlight-18": {
+          "total": 18,
+          "correct": 16,
+          "wrong": 2,
+          "missed": 0,
+          "mean_conf": 0.865,
+          "errors": [
+            "yellow->green",
+            "yellow->green"
+          ]
+        },
+        "lobby-orig-25": {
+          "total": 25,
+          "correct": 20,
+          "wrong": 5,
+          "missed": 0,
+          "mean_conf": 0.855,
+          "errors": [
+            "yellow->green",
+            "yellow->green",
+            "yellow->green",
+            "yellow->green",
+            "yellow->green"
+          ]
+        },
+        "own-horiz-sim-0.50x": {
+          "total": 30,
+          "correct": 20,
+          "wrong": 10,
+          "missed": 0,
+          "mean_conf": 0.833,
+          "errors": [
+            "red->green",
+            "red->green",
+            "red->green",
+            "red->green",
+            "red->green",
+            "red->green",
+            "red->green",
+            "red->green",
+            "red->green",
+            "red->green"
+          ]
+        },
+        "own-horiz-sim-0.35x": {
+          "total": 30,
+          "correct": 28,
+          "wrong": 2,
+          "missed": 0,
+          "mean_conf": 0.706,
+          "errors": [
+            "red->green",
+            "red->green"
+          ]
+        },
+        "own-horiz-sim-0.25x": {
+          "total": 30,
+          "correct": 10,
+          "wrong": 0,
+          "missed": 20,
+          "mean_conf": 0.301,
+          "errors": []
+        }
+      }
+    },
+    "E+LCD+P+Dist-last": {
+      "weights": "/home/ubuntu/jetson_car/jetson/benchmarks/lobby/augmentation/size-1218/E-lcd-own-90-person-dist/run/weights/last.pt",
+      "sha256": "fe4229578e84ef2254f7482721f8c246e6feb34dfb357109eb3309c62a306464",
+      "val_18": {
+        "mAP50_95": 92.53,
+        "mAP50": 99.32,
+        "P": 89.61,
+        "R": 98.45
+      },
+      "groups": {
+        "own-horizontal-3-LCD-test": {
+          "total": 30,
+          "correct": 30,
+          "wrong": 0,
+          "missed": 0,
+          "mean_conf": 0.881,
+          "errors": []
+        },
+        "horizontal-3-LCD-1221": {
+          "total": 25,
+          "correct": 21,
+          "wrong": 0,
+          "missed": 4,
+          "mean_conf": 0.898,
+          "errors": []
+        },
+        "lowlight-18": {
+          "total": 18,
+          "correct": 18,
+          "wrong": 0,
+          "missed": 0,
+          "mean_conf": 0.881,
+          "errors": []
+        },
+        "lobby-orig-25": {
+          "total": 25,
+          "correct": 20,
+          "wrong": 5,
+          "missed": 0,
+          "mean_conf": 0.911,
+          "errors": [
+            "yellow->green",
+            "yellow->green",
+            "yellow->green",
+            "yellow->green",
+            "yellow->green"
+          ]
+        },
+        "own-horiz-sim-0.50x": {
+          "total": 30,
+          "correct": 30,
+          "wrong": 0,
+          "missed": 0,
+          "mean_conf": 0.916,
+          "errors": []
+        },
+        "own-horiz-sim-0.35x": {
+          "total": 30,
+          "correct": 30,
+          "wrong": 0,
+          "missed": 0,
+          "mean_conf": 0.874,
+          "errors": []
+        },
+        "own-horiz-sim-0.25x": {
+          "total": 30,
+          "correct": 29,
+          "wrong": 0,
+          "missed": 1,
+          "mean_conf": 0.66,
+          "errors": []
+        }
+      }
+    }
+  }
+}
