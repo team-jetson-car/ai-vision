@@ -239,7 +239,16 @@ class SemanticMapNode(Node):
                 target_frame,
                 source_frame,
                 Time.from_msg(stamp),
-                timeout=Duration(seconds=0.02),
+                timeout=Duration(seconds=0.0),
+            )
+        except TransformException:
+            pass
+        try:
+            return self.tf_buffer.lookup_transform(
+                target_frame,
+                source_frame,
+                Time(),
+                timeout=Duration(seconds=0.0),
             )
         except TransformException:
             return None
